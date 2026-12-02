@@ -1,0 +1,12 @@
+{
+  "name": "mc-platform-bots",
+  "private": true,
+  "type": "module",
+  "description": "Mineflayer bots that simulate players for testing the orchestrator",
+  "scripts": {
+    "join": "node join.js"
+  },
+  "dependencies": {
+    "mineflayer": "^4.23.0"
+  }
+}

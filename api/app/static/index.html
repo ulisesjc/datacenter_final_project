@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server Launcher</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>Server Launcher</h1>
+    <span id="whoami" hidden></span>
+    <button id="logout" class="link" hidden>Log out</button>
+  </header>
+
+  <main>
+    <section id="login-view" class="card" hidden>
+      <h2>Log in</h2>
+      <form id="login-form">
+        <label>Your name <input name="name" required maxlength="32" autocomplete="username"></label>
+        <label>Shared password <input name="password" type="password" required autocomplete="current-password"></label>
+        <button type="submit">Log in</button>
+        <p class="error" id="login-error"></p>
+      </form>
+    </section>
+
+    <section id="app-view" hidden>
+      <form id="create-form" class="card row">
+        <input name="name" placeholder="New server name" required maxlength="40">
+        <button type="submit">Create server</button>
+      </form>
+      <p class="error" id="app-error"></p>
+
+      <table>
+        <thead>
+          <tr><th>Name</th><th>Status</th><th>Address</th><th>Players</th><th>Owner</th><th></th></tr>
+        </thead>
+        <tbody id="servers"></tbody>
+      </table>
+      <p id="empty" class="muted" hidden>No servers yet. Create one above.</p>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+# The API may only manage pods/services inside its own namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mc-api
+  namespace: mc-platform
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mc-api
+  namespace: mc-platform
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create", "get"]
+  - apiGroups: [""]
+    resources: ["pods/log", "events"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mc-api
+  namespace: mc-platform
+subjects:
+  - kind: ServiceAccount
+    name: mc-api
+    namespace: mc-platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mc-api
