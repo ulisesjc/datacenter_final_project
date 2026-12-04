@@ -4,7 +4,11 @@ CLUSTER   ?= mc
 NS        := mc-platform
 export PYTHONPATH := $(CURDIR)/api:$(CURDIR)/sidecar
 
-.PHONY: venv test dev dev-kube cluster images secret deploy restart logs status clean-cluster
+# Cloud settings (BUCKET, ADDRESS) live in cloud.env on the VM — see README "Google Cloud".
+-include cloud.env
+
+.PHONY: venv test dev dev-kube cluster images secret deploy restart logs status clean-cluster \
+        images-k3s deploy-cloud check-cloud-env
 
 venv:
 	python3 -m venv $(VENV)
@@ -61,3 +65,24 @@ status:
 
 clean-cluster:
 	k3d cluster delete $(CLUSTER)
+
+# ---------- Google Cloud VM (plain k3s, no k3d) ----------
+
+# Build on the VM itself (it's amd64; images built on an Apple Silicon Mac are arm64)
+# and load them straight into k3s's container runtime.
+images-k3s:
+	docker build -f api/Dockerfile -t mc-api:dev .
+	docker build -f sidecar/Dockerfile -t mc-sidecar:dev .
+	docker save mc-api:dev mc-sidecar:dev | sudo k3s ctr images import -
+
+check-cloud-env:
+	@test -n "$(BUCKET)" -a -n "$(ADDRESS)" || { \
+	  echo "Missing cloud settings. Create cloud.env with:"; \
+	  echo "  BUCKET=<your-gcs-bucket>"; echo "  ADDRESS=<the VM's static external IP>"; exit 1; }
+
+# Same as deploy, then switch world storage to GCS and advertise the VM's public IP.
+# Always use this on the VM: plain `make deploy` resets storage to the local folder.
+deploy-cloud: check-cloud-env deploy
+	kubectl -n $(NS) set env deploy/mc-api STORAGE_BACKEND=gcs GCS_BUCKET=$(BUCKET) NODE_ADDRESS=$(ADDRESS)
+	kubectl -n $(NS) rollout status deploy/mc-api
+	@echo "UI: http://$(ADDRESS):30080"
