@@ -1,8 +1,12 @@
 """Checks the generated pod/service manifests without needing a cluster."""
+import json
+
+import pytest
 from kubernetes import client
+from kubernetes.client.rest import ApiException
 
 from app.config import Settings
-from app.k8s import KubeOrchestrator
+from app.k8s import K8sError, KubeOrchestrator, _api_error
 
 
 def orch(**kw) -> KubeOrchestrator:
@@ -36,6 +40,68 @@ def test_pod_spec_gcs_with_key():
     backup_env = {e["name"]: e.get("value") for e in pod["spec"]["containers"][1]["env"]}
     assert backup_env["GOOGLE_APPLICATION_CREDENTIALS"] == "/var/secrets/gcs/key.json"
     assert backup_env["GCS_BUCKET"] == "b"
+
+
+class FakeCore:
+    """Mimics the apiserver: re-creating a NodePort service whose port is taken
+    returns 422 (not 409), which is what broke resume-after-restart."""
+
+    def __init__(self):
+        self.services, self.pods = {}, {}
+
+    def _get(self, store, name):
+        if name not in store:
+            raise ApiException(status=404, reason="Not Found")
+        return store[name]
+
+    def read_namespaced_service(self, name, ns):
+        return self._get(self.services, name)
+
+    def read_namespaced_pod(self, name, ns):
+        return self._get(self.pods, name)
+
+    def create_namespaced_service(self, ns, body):
+        port = body.spec.ports[0].node_port
+        if any(s.spec.ports[0].node_port == port for s in self.services.values()):
+            raise ApiException(status=422, reason="Unprocessable Entity")
+        self.services[body.metadata.name] = body
+
+    def create_namespaced_pod(self, ns, body):
+        if body.metadata.name in self.pods:
+            raise ApiException(status=409, reason="Conflict")
+        self.pods[body.metadata.name] = body
+
+    def delete_namespaced_pod(self, name, ns):
+        self.pods.pop(name)
+
+    def delete_namespaced_service(self, name, ns):
+        self.services.pop(name)
+
+
+def test_create_is_idempotent_when_resuming_a_start():
+    o = orch()
+    o.core = FakeCore()
+    o.create("abc", 30100)
+    o.core.pods.clear()           # API died after creating the service but before the pod
+    o.create("abc", 30100)        # resumed by reconcile() on the new API pod
+    o.create("abc", 30100)        # and again with both objects present
+    assert set(o.core.services) == {"mc-abc"} and set(o.core.pods) == {"mc-abc"}
+
+
+def test_create_rejects_existing_service_on_other_port():
+    o = orch()
+    o.core = FakeCore()
+    o.create("abc", 30100)
+    with pytest.raises(K8sError, match="already exists on port 30100"):
+        o.create("abc", 30101)
+
+
+def test_api_errors_are_one_line():
+    e = ApiException(status=422, reason="Unprocessable Entity")
+    e.body = json.dumps({"message": 'Service "mc-x" is invalid: provided port is already allocated'})
+    assert _api_error(e) == 'Kubernetes API 422: Service "mc-x" is invalid: provided port is already allocated'
+    assert _api_error(ApiException(status=500, reason="Internal Server Error")) == \
+        "Kubernetes API 500: Internal Server Error"
 
 
 def test_service_spec():

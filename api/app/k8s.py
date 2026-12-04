@@ -41,6 +41,19 @@ def _name(server_id: str) -> str:
     return f"mc-{server_id}"
 
 
+class K8sError(Exception):
+    """A Kubernetes API failure, with a one-line message fit for the UI."""
+
+
+def _api_error(e: ApiException) -> str:
+    """ApiException's str() includes every response header; keep just the server's message."""
+    try:
+        message = json.loads(e.body)["message"]
+    except Exception:  # noqa: BLE001 — body missing or not JSON
+        message = e.reason
+    return f"Kubernetes API {e.status}: {message}"
+
+
 class KubeOrchestrator:
     def __init__(self, settings: Settings):
         try:
@@ -170,24 +183,35 @@ class KubeOrchestrator:
 
     # ---------- Orchestrator interface ----------
     def create(self, server_id: str, port: int) -> None:
-        ns = self.s.namespace
-        for create, body in (
-            (self.core.create_namespaced_service, self.build_service(server_id, port)),
-            (self.core.create_namespaced_pod, self.build_pod(server_id)),
-        ):
-            try:
-                create(ns, body)
-            except ApiException as e:
-                if e.status != 409:  # 409 = already exists (e.g. resuming after an API restart)
-                    raise
+        """Idempotent, so a start can be resumed after an API restart.
 
-    def _read_pod(self, server_id: str) -> client.V1Pod | None:
+        Existing objects are checked for first instead of relying on a 409:
+        re-creating a NodePort service that already holds its port fails with
+        422 "provided port is already allocated", not 409 AlreadyExists.
+        """
+        ns = self.s.namespace
         try:
-            return self.core.read_namespaced_pod(_name(server_id), self.s.namespace)
+            svc = self._read(self.core.read_namespaced_service, server_id)
+            if svc is None:
+                self.core.create_namespaced_service(ns, self.build_service(server_id, port))
+            elif svc.spec.ports[0].node_port != port:
+                raise K8sError(f"service {_name(server_id)} already exists on port "
+                               f"{svc.spec.ports[0].node_port}, expected {port}")
+            if self._read_pod(server_id) is None:
+                self.core.create_namespaced_pod(ns, self.build_pod(server_id))
+        except ApiException as e:
+            raise K8sError(_api_error(e)) from e
+
+    def _read(self, read_fn, server_id: str):
+        try:
+            return read_fn(_name(server_id), self.s.namespace)
         except ApiException as e:
             if e.status == 404:
                 return None
             raise
+
+    def _read_pod(self, server_id: str) -> client.V1Pod | None:
+        return self._read(self.core.read_namespaced_pod, server_id)
 
     def status(self, server_id: str) -> PodStatus:
         pod = self._read_pod(server_id)
@@ -262,7 +286,7 @@ class KubeOrchestrator:
                 fn(_name(server_id), ns)
             except ApiException as e:
                 if e.status != 404:
-                    raise
+                    raise K8sError(_api_error(e)) from e
 
     def list_ids(self) -> set[str]:
         pods = self.core.list_namespaced_pod(self.s.namespace, label_selector=f"{MANAGED_LABEL}={MANAGED_VALUE}")
