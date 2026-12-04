@@ -39,7 +39,8 @@ class Settings:
     poll_interval_s: float = _float("POLL_INTERVAL_S", 3.0)
 
     # --- Game server pod ---
-    mc_image: str = _env("MC_IMAGE", "itzg/minecraft-server:java21")
+    # Minecraft 26.1+ needs Java 25. If you pin MC_VERSION to an older release, a java21 tag also works.
+    mc_image: str = _env("MC_IMAGE", "itzg/minecraft-server:java25")
     mc_version: str = _env("MC_VERSION", "LATEST")
     mc_type: str = _env("MC_TYPE", "PAPER")
     mc_memory: str = _env("MC_MEMORY", "1536M")  # JVM heap; keep below MEM_LIMIT
