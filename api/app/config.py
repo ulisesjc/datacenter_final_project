@@ -41,7 +41,10 @@ class Settings:
     # --- Game server pod ---
     # Minecraft 26.1+ needs Java 25. If you pin MC_VERSION to an older release, a java21 tag also works.
     mc_image: str = _env("MC_IMAGE", "itzg/minecraft-server:java25")
-    mc_version: str = _env("MC_VERSION", "LATEST")
+    # Pinned rather than LATEST: (1) Mineflayer test bots only speak versions they
+    # have protocol data for (26.3 fails, 26.1.x works); (2) an upgrade can't sneak
+    # in between test runs. Worlds can't be opened by an OLDER version than saved them.
+    mc_version: str = _env("MC_VERSION", "26.1.2")
     mc_type: str = _env("MC_TYPE", "PAPER")
     mc_memory: str = _env("MC_MEMORY", "1536M")  # JVM heap; keep below MEM_LIMIT
     mc_online_mode: str = _env("MC_ONLINE_MODE", "FALSE")  # FALSE lets Mineflayer bots join
