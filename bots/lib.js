@@ -23,11 +23,15 @@ export function arg(name, def) {
 
 // ---------- REST API ----------
 let token = null;
+// Node's fetch otherwise waits up to 300 s on a connection that silently died
+// (seen against the GCP VM: some requests hung for minutes), which distorts timings.
+const REQUEST_TIMEOUT_MS = 15_000;
 
 async function login() {
   const password = process.env.MC_PASSWORD;
   if (!password) throw new Error("set MC_PASSWORD to the platform's shared password");
   const res = await fetch(`${API}/login`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ name: "experiments", password }),
@@ -38,13 +42,14 @@ async function login() {
 
 export async function api(method, p, body) {
   if (!token) await login();
-  // GET/DELETE are safe to repeat, so retry them if the connection drops. (The API
-  // closes idle keep-alive connections after 5 s; a reused one can be cut mid-request.)
-  const attempts = method === "GET" || method === "DELETE" ? 4 : 1;
+  // GET/DELETE are safe to repeat, so retry them if the connection drops or hangs.
+  // (The API closes idle keep-alive connections after 5 s; a reused one can be cut.)
+  const attempts = method === "GET" || method === "DELETE" ? 5 : 1;
   let res;
   for (let i = 1; ; i++) {
     try {
       res = await fetch(API + p, {
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         method,
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: body ? JSON.stringify(body) : undefined,
@@ -83,6 +88,15 @@ export async function waitFor(id, statuses, timeoutS = 600) {
 export async function transitionTime(id, status, afterTs = 0) {
   const e = (await events(id)).find((ev) => ev.to_status === status && ev.ts > afterTs);
   return e ? e.ts : null;
+}
+
+/** Server-side provisioning time: the latest transition into STARTING -> the READY
+ *  that follows it, from the API's own event log (unaffected by client/network delays). */
+export async function serverSideReadySeconds(id) {
+  const ev = await events(id);
+  const start = ev.filter((e) => e.to_status === "STARTING").pop();
+  const ready = start && ev.find((e) => e.to_status === "READY" && e.ts >= start.ts);
+  return start && ready ? ready.ts - start.ts : null;
 }
 
 /** Size in bytes from the most recent "backup ok: N bytes" event. */

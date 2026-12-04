@@ -1,0 +1,11 @@
+step,server_id,status,seconds,note
+1,a1cb0258,READY,66.2,
+2,1c5024e6,READY,69.3,
+3,bdff92b0,READY,75.3,
+4,f195be74,READY,75.3,
+5,62cb70a0,READY,75.3,
+6,80e7e651,READY,75.3,
+7,2dea3913,READY,75.3,
+8,112f81d9,PENDING,4.1,"waiting for capacity: 0/1 nodes are available: 1 Insufficient cpu, 1 Insufficient memory. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod."
+hold,112f81d9,PENDING,15,status 15s later
+recover,112f81d9,READY,86.1,after stopping a1cb0258

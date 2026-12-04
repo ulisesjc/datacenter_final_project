@@ -9,9 +9,11 @@
 //
 // The servers sit empty, so IDLE_TIMEOUT_S must be longer than the whole run
 // (the default 600 s is fine). Otherwise the reaper frees memory mid-test.
-import { api, arg, createServer, csv, log, now, round, run, sleep, getServer, waitFor } from "./lib.js";
+import { api, arg, createServer, csv, log, now, round, run, serverSideReadySeconds, sleep, getServer,
+         transitionTime, waitFor } from "./lib.js";
 
 const max = Number(arg("max", 10));
+// seconds: request -> READY from the API's event log for READY rows; client-measured otherwise
 const out = csv("capacity", ["step", "server_id", "status", "seconds", "note"]);
 
 /** The test is only valid if no earlier server was stopped behind our back. */
@@ -40,7 +42,8 @@ await run(async () => {
       throw e;
     }
     s = await waitFor(s.id, ["READY", "PENDING"], 900);
-    out.row({ step: i, server_id: s.id, status: s.status, seconds: round(now() - t0), note: s.message ?? "" });
+    const secs = s.status === "READY" ? await serverSideReadySeconds(s.id) : now() - t0;
+    out.row({ step: i, server_id: s.id, status: s.status, seconds: round(secs), note: s.message ?? "" });
     if (s.status === "PENDING") pending = s; else ready.push(s);
   }
 
@@ -56,10 +59,11 @@ await run(async () => {
   const still = await getServer(pending.id);
   out.row({ step: "hold", server_id: pending.id, status: still.status, seconds: 15, note: "status 15s later" });
 
-  const t0 = now();
-  await api("POST", `/servers/${ready[0].id}/stop`);
+  const stopped = await api("POST", `/servers/${ready[0].id}/stop`);
   await waitFor(pending.id, ["READY"], 900);
-  out.row({ step: "recover", server_id: pending.id, status: "READY", seconds: round(now() - t0),
+  // server clock: the stop request -> the pending server's READY transition
+  const readyTs = await transitionTime(pending.id, "READY");
+  out.row({ step: "recover", server_id: pending.id, status: "READY", seconds: round(readyTs - stopped.updated_at),
             note: `after stopping ${ready[0].id}` });
 
   const pass = still.status === "PENDING";

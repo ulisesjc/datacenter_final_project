@@ -1,0 +1,307 @@
+=== 21:03:40
+mc-node.c.datacenterfinal-516717.internal   195m   4%    1889Mi   11%   
+mc-api-9d7b7c465-d4fbw   5m    80Mi   
+=== 21:03:55
+mc-node.c.datacenterfinal-516717.internal   230m   5%    1895Mi   11%   
+mc-api-9d7b7c465-d4fbw   3m    80Mi   
+=== 21:04:11
+mc-node.c.datacenterfinal-516717.internal   1273m   31%   2044Mi   12%   
+mc-a1cb0258              1799m   54Mi   
+mc-api-9d7b7c465-d4fbw   3m      80Mi   
+=== 21:04:26
+mc-node.c.datacenterfinal-516717.internal   1923m   48%   2475Mi   15%   
+mc-a1cb0258              1800m   129Mi   
+mc-api-9d7b7c465-d4fbw   6m      80Mi    
+=== 21:04:42
+mc-node.c.datacenterfinal-516717.internal   1890m   47%   3060Mi   19%   
+mc-a1cb0258              1207m   770Mi   
+mc-api-9d7b7c465-d4fbw   6m      80Mi    
+=== 21:04:58
+mc-node.c.datacenterfinal-516717.internal   2312m   57%   3716Mi   23%   
+mc-a1cb0258              1607m   1752Mi   
+mc-api-9d7b7c465-d4fbw   7m      80Mi     
+=== 21:05:13
+mc-node.c.datacenterfinal-516717.internal   2165m   54%   3771Mi   23%   
+mc-1c5024e6              1772m   90Mi     
+mc-a1cb0258              417m    1835Mi   
+mc-api-9d7b7c465-d4fbw   6m      81Mi     
+=== 21:05:29
+mc-node.c.datacenterfinal-516717.internal   1851m   46%   4503Mi   28%   
+mc-1c5024e6              1633m   577Mi    
+mc-a1cb0258              49m     1836Mi   
+mc-api-9d7b7c465-d4fbw   7m      80Mi     
+=== 21:05:45
+mc-node.c.datacenterfinal-516717.internal   2201m   55%   5244Mi   32%   
+mc-1c5024e6              1708m   1529Mi   
+mc-a1cb0258              49m     1836Mi   
+mc-api-9d7b7c465-d4fbw   6m      81Mi     
+=== 21:06:00
+mc-node.c.datacenterfinal-516717.internal   1881m   47%   5281Mi   33%   
+mc-1c5024e6              1708m   1529Mi   
+mc-a1cb0258              68m     1839Mi   
+mc-api-9d7b7c465-d4fbw   6m      81Mi     
+--- notready mc-bdff92b0
+Error from server (BadRequest): container "minecraft" in pod "mc-bdff92b0" is waiting to start: PodInitializing
+=== 21:06:16
+mc-node.c.datacenterfinal-516717.internal   1887m   47%   5618Mi   35%   
+mc-1c5024e6              1652m   1834Mi   
+mc-a1cb0258              36m     1840Mi   
+mc-api-9d7b7c465-d4fbw   8m      81Mi     
+=== 21:06:32
+mc-node.c.datacenterfinal-516717.internal   2242m   56%   5569Mi   34%   
+mc-1c5024e6              105m    1837Mi   
+mc-a1cb0258              40m     1840Mi   
+mc-api-9d7b7c465-d4fbw   8m      81Mi     
+mc-bdff92b0              1756m   54Mi     
+=== 21:06:47
+mc-node.c.datacenterfinal-516717.internal   2072m   51%   6894Mi   43%   
+mc-1c5024e6              47m     1837Mi   
+mc-a1cb0258              41m     1840Mi   
+mc-api-9d7b7c465-d4fbw   6m      80Mi     
+mc-bdff92b0              1575m   782Mi    
+=== 21:07:03
+mc-node.c.datacenterfinal-516717.internal   2216m   55%   6943Mi   43%   
+mc-1c5024e6              57m     1838Mi   
+mc-a1cb0258              55m     1842Mi   
+mc-api-9d7b7c465-d4fbw   6m      80Mi     
+mc-bdff92b0              1875m   1408Mi   
+=== 21:07:19
+mc-node.c.datacenterfinal-516717.internal   1863m   46%   7354Mi   46%   
+mc-1c5024e6              53m     1841Mi   
+mc-a1cb0258              80m     1848Mi   
+mc-api-9d7b7c465-d4fbw   7m      80Mi     
+mc-bdff92b0              1412m   1758Mi   
+=== 21:07:35
+mc-node.c.datacenterfinal-516717.internal   2020m   50%   7493Mi   46%   
+mc-1c5024e6              35m    1841Mi   
+mc-a1cb0258              38m    1847Mi   
+mc-api-9d7b7c465-d4fbw   8m     80Mi     
+mc-bdff92b0              875m   1838Mi   
+=== 21:07:50
+mc-node.c.datacenterfinal-516717.internal   2147m   53%   7836Mi   49%   
+mc-1c5024e6              43m     1842Mi   
+mc-a1cb0258              62m     1848Mi   
+mc-api-9d7b7c465-d4fbw   8m      80Mi     
+mc-bdff92b0              55m     1839Mi   
+mc-f195be74              1792m   129Mi    
+=== 21:08:06
+mc-node.c.datacenterfinal-516717.internal   2142m   53%   8465Mi   52%   
+mc-1c5024e6              50m     1842Mi   
+mc-a1cb0258              36m     1848Mi   
+mc-api-9d7b7c465-d4fbw   8m      80Mi     
+mc-bdff92b0              55m     1839Mi   
+mc-f195be74              1549m   908Mi    
+=== 21:08:22
+mc-node.c.datacenterfinal-516717.internal   2071m   51%   8779Mi   54%   
+mc-1c5024e6              69m     1844Mi   
+mc-a1cb0258              49m     1850Mi   
+mc-api-9d7b7c465-d4fbw   6m      80Mi     
+mc-bdff92b0              51m     1839Mi   
+mc-f195be74              1822m   1404Mi   
+=== 21:08:38
+mc-node.c.datacenterfinal-516717.internal   2384m   59%   9192Mi   57%   
+mc-1c5024e6              41m     1844Mi   
+mc-a1cb0258              38m     1850Mi   
+mc-api-9d7b7c465-d4fbw   6m      80Mi     
+mc-bdff92b0              60m     1843Mi   
+mc-f195be74              1609m   1794Mi   
+=== 21:08:54
+mc-node.c.datacenterfinal-516717.internal   1812m   45%   9241Mi   57%   
+mc-1c5024e6              41m    1844Mi   
+mc-a1cb0258              44m    1850Mi   
+mc-api-9d7b7c465-d4fbw   9m     80Mi     
+mc-bdff92b0              42m    1843Mi   
+mc-f195be74              769m   1836Mi   
+=== 21:09:09
+mc-node.c.datacenterfinal-516717.internal   2393m   59%   9346Mi   58%   
+mc-1c5024e6              42m     1844Mi   
+mc-62cb70a0              1808m   68Mi     
+mc-a1cb0258              66m     1852Mi   
+mc-api-9d7b7c465-d4fbw   9m      80Mi     
+mc-bdff92b0              42m     1843Mi   
+mc-f195be74              82m     1837Mi   
+=== 21:09:25
+mc-node.c.datacenterfinal-516717.internal   2201m   55%   10567Mi   66%   
+mc-1c5024e6              42m     1844Mi   
+mc-62cb70a0              1620m   1315Mi   
+mc-a1cb0258              34m     1852Mi   
+mc-api-9d7b7c465-d4fbw   6m      80Mi     
+mc-bdff92b0              63m     1847Mi   
+mc-f195be74              47m     1837Mi   
+=== 21:09:41
+mc-node.c.datacenterfinal-516717.internal   2363m   59%   10638Mi   66%   
+mc-1c5024e6              50m     1847Mi   
+mc-62cb70a0              1772m   1419Mi   
+mc-a1cb0258              36m     1852Mi   
+mc-api-9d7b7c465-d4fbw   7m      80Mi     
+mc-bdff92b0              63m     1847Mi   
+mc-f195be74              43m     1837Mi   
+=== 21:09:57
+mc-node.c.datacenterfinal-516717.internal   2053m   51%   10784Mi   67%   
+mc-1c5024e6              50m     1847Mi   
+mc-62cb70a0              1645m   1573Mi   
+mc-a1cb0258              31m     1852Mi   
+mc-api-9d7b7c465-d4fbw   6m      81Mi     
+mc-bdff92b0              48m     1850Mi   
+mc-f195be74              58m     1840Mi   
+=== 21:10:12
+mc-node.c.datacenterfinal-516717.internal   1432m   35%   10929Mi   68%   
+mc-1c5024e6              53m     1849Mi   
+mc-62cb70a0              1645m   1573Mi   
+mc-a1cb0258              28m     1852Mi   
+mc-api-9d7b7c465-d4fbw   11m     80Mi     
+mc-bdff92b0              59m     1850Mi   
+mc-f195be74              51m     1841Mi   
+=== 21:10:28
+mc-node.c.datacenterfinal-516717.internal   2044m   51%   11591Mi   72%   
+mc-1c5024e6              36m     1849Mi   
+mc-62cb70a0              56m     1576Mi   
+mc-80e7e651              1555m   771Mi    
+mc-a1cb0258              32m     1855Mi   
+mc-api-9d7b7c465-d4fbw   6m      81Mi     
+mc-bdff92b0              43m     1852Mi   
+mc-f195be74              37m     1843Mi   
+=== 21:10:44
+mc-node.c.datacenterfinal-516717.internal   2542m   63%   12382Mi   77%   
+mc-1c5024e6              36m     1849Mi   
+mc-62cb70a0              46m     1576Mi   
+mc-80e7e651              1899m   1558Mi   
+mc-a1cb0258              41m     1855Mi   
+mc-api-9d7b7c465-d4fbw   7m      80Mi     
+mc-bdff92b0              39m     1853Mi   
+mc-f195be74              73m     1847Mi   
+=== 21:11:00
+mc-node.c.datacenterfinal-516717.internal   1994m   49%   12392Mi   77%   
+mc-1c5024e6              34m     1849Mi   
+mc-62cb70a0              63m     1580Mi   
+mc-80e7e651              1592m   1596Mi   
+mc-a1cb0258              41m     1855Mi   
+mc-api-9d7b7c465-d4fbw   9m      80Mi     
+mc-bdff92b0              34m     1853Mi   
+mc-f195be74              43m     1847Mi   
+=== 21:11:15
+mc-node.c.datacenterfinal-516717.internal   2290m   57%   12445Mi   77%   
+mc-1c5024e6              44m    1851Mi   
+mc-62cb70a0              63m    1580Mi   
+mc-80e7e651              762m   1634Mi   
+mc-a1cb0258              37m    1857Mi   
+mc-api-9d7b7c465-d4fbw   10m    80Mi     
+mc-bdff92b0              47m    1853Mi   
+mc-f195be74              53m    1847Mi   
+=== 21:11:31
+mc-node.c.datacenterfinal-516717.internal   2349m   58%   12589Mi   78%   
+mc-1c5024e6              37m     1851Mi   
+mc-2dea3913              1785m   39Mi     
+mc-62cb70a0              42m     1580Mi   
+mc-80e7e651              62m     1634Mi   
+mc-a1cb0258              33m     1857Mi   
+mc-api-9d7b7c465-d4fbw   7m      80Mi     
+mc-bdff92b0              42m     1855Mi   
+mc-f195be74              30m     1847Mi   
+=== 21:11:47
+mc-node.c.datacenterfinal-516717.internal   2139m   53%   13237Mi   82%   
+mc-1c5024e6              32m     1851Mi   
+mc-2dea3913              1606m   1006Mi   
+mc-62cb70a0              68m     1590Mi   
+mc-80e7e651              62m     1634Mi   
+mc-a1cb0258              30m     1857Mi   
+mc-api-9d7b7c465-d4fbw   6m      80Mi     
+mc-bdff92b0              42m     1855Mi   
+mc-f195be74              46m     1849Mi   
+=== 21:12:03
+mc-node.c.datacenterfinal-516717.internal   2435m   60%   13261Mi   82%   
+mc-1c5024e6              40m     1853Mi   
+mc-2dea3913              1768m   1402Mi   
+mc-62cb70a0              72m     1591Mi   
+mc-80e7e651              47m     1634Mi   
+mc-a1cb0258              33m     1859Mi   
+mc-api-9d7b7c465-d4fbw   6m      80Mi     
+mc-bdff92b0              37m     1854Mi   
+mc-f195be74              50m     1848Mi   
+=== 21:12:18
+mc-node.c.datacenterfinal-516717.internal   1884m   47%   13278Mi   83%   
+mc-1c5024e6              40m     1853Mi   
+mc-2dea3913              1460m   1577Mi   
+mc-62cb70a0              36m     1591Mi   
+mc-80e7e651              66m     1637Mi   
+mc-a1cb0258              29m     1857Mi   
+mc-api-9d7b7c465-d4fbw   8m      80Mi     
+mc-bdff92b0              34m     1854Mi   
+mc-f195be74              31m     1849Mi   
+--- notready mc-112f81d9
+=== 21:12:34
+mc-node.c.datacenterfinal-516717.internal   1857m   46%   13712Mi   85%   
+mc-1c5024e6              35m    1851Mi   
+mc-2dea3913              942m   1837Mi   
+mc-62cb70a0              69m    1589Mi   
+mc-80e7e651              40m    1636Mi   
+mc-a1cb0258              33m    1857Mi   
+mc-api-9d7b7c465-d4fbw   8m     80Mi     
+mc-bdff92b0              45m    1855Mi   
+mc-f195be74              64m    1847Mi   
+--- notready mc-112f81d9
+=== 21:12:50
+mc-node.c.datacenterfinal-516717.internal   736m   18%   13714Mi   85%   
+mc-1c5024e6              30m   1851Mi   
+mc-2dea3913              67m   1843Mi   
+mc-62cb70a0              35m   1590Mi   
+mc-80e7e651              45m   1636Mi   
+mc-api-9d7b7c465-d4fbw   9m    81Mi     
+mc-bdff92b0              43m   1855Mi   
+mc-f195be74              48m   1849Mi   
+=== 21:13:06
+mc-node.c.datacenterfinal-516717.internal   1368m   34%   12000Mi   75%   
+mc-1c5024e6              30m   1851Mi   
+mc-2dea3913              50m   1839Mi   
+mc-62cb70a0              45m   1592Mi   
+mc-80e7e651              47m   1636Mi   
+mc-api-9d7b7c465-d4fbw   10m   80Mi     
+mc-bdff92b0              31m   1855Mi   
+mc-f195be74              39m   1849Mi   
+=== 21:13:21
+mc-node.c.datacenterfinal-516717.internal   2505m   62%   11961Mi   74%   
+mc-112f81d9              1820m   95Mi     
+mc-1c5024e6              30m     1854Mi   
+mc-2dea3913              46m     1838Mi   
+mc-62cb70a0              35m     1592Mi   
+mc-80e7e651              76m     1642Mi   
+mc-api-9d7b7c465-d4fbw   10m     80Mi     
+mc-bdff92b0              30m     1855Mi   
+mc-f195be74              39m     1850Mi   
+=== 21:13:37
+mc-node.c.datacenterfinal-516717.internal   2316m   57%   12731Mi   79%   
+mc-112f81d9              1417m   904Mi    
+mc-1c5024e6              29m     1854Mi   
+mc-2dea3913              46m     1838Mi   
+mc-62cb70a0              50m     1592Mi   
+mc-80e7e651              47m     1642Mi   
+mc-api-9d7b7c465-d4fbw   5m      81Mi     
+mc-bdff92b0              50m     1857Mi   
+mc-f195be74              35m     1850Mi   
+=== 21:13:53
+mc-node.c.datacenterfinal-516717.internal   2495m   62%   13264Mi   82%   
+mc-112f81d9              1870m   1432Mi   
+mc-1c5024e6              26m     1853Mi   
+mc-2dea3913              64m     1842Mi   
+mc-62cb70a0              52m     1592Mi   
+mc-80e7e651              78m     1642Mi   
+mc-api-9d7b7c465-d4fbw   4m      81Mi     
+mc-bdff92b0              29m     1857Mi   
+mc-f195be74              47m     1852Mi   
+=== 21:14:09
+mc-node.c.datacenterfinal-516717.internal   2242m   56%   13338Mi   83%   
+mc-112f81d9              1468m   1552Mi   
+mc-2dea3913              45m     1842Mi   
+mc-62cb70a0              40m     1594Mi   
+mc-80e7e651              33m     1644Mi   
+mc-api-9d7b7c465-d4fbw   7m      80Mi     
+mc-bdff92b0              31m     1857Mi   
+mc-f195be74              36m     1852Mi   
+=== 21:14:24
+mc-node.c.datacenterfinal-516717.internal   2004m   50%   13564Mi   84%   
+mc-112f81d9              1468m   1552Mi   
+mc-2dea3913              36m     1842Mi   
+mc-api-9d7b7c465-d4fbw   11m     82Mi     
+=== 21:14:40
+mc-node.c.datacenterfinal-516717.internal   750m   18%   4795Mi   29%   
+mc-api-9d7b7c465-d4fbw   11m   82Mi   
