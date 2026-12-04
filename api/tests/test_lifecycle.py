@@ -123,6 +123,29 @@ def test_ports_are_unique_and_exhaustion_is_reported(env):
         lc.create("one-too-many", "a")
 
 
+def test_ports_held_by_other_services_are_skipped(env):
+    """k3s's Traefik grabs random node ports; we must never hand those out."""
+    lc, orch, _ = env
+    orch.foreign_ports = {30100}
+    sid = lc.create("s", "a")["id"]
+    assert lc.db.get(sid)["port"] == 30101
+    wait_ready(lc, sid)
+    lc.stop(sid)
+    lc.join_all()
+    orch.foreign_ports = {30100, 30101}
+    lc.start(sid)                       # restart allocates again, also skipping foreign ports
+    assert lc.db.get(sid)["port"] == 30102
+    lc.join_all()
+
+
+def test_port_listing_failure_does_not_block_creation(env):
+    lc, orch, _ = env
+    orch.ports_in_use = lambda: (_ for _ in ()).throw(RuntimeError("forbidden"))
+    sid = lc.create("s", "a")["id"]
+    assert lc.db.get(sid)["port"] == 30100
+    lc.join_all()
+
+
 def test_unschedulable_reports_pending_then_starts(env):
     lc, orch, _ = env
     orch.capacity = 1

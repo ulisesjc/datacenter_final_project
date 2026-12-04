@@ -34,3 +34,27 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: mc-api
+---
+# Read-only, cluster-wide: list services so the API never hands out a node port
+# another service already holds (k3s's Traefik takes two random ones).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mc-api-list-services
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mc-api-list-services
+subjects:
+  - kind: ServiceAccount
+    name: mc-api
+    namespace: mc-platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mc-api-list-services

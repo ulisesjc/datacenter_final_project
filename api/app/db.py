@@ -80,10 +80,10 @@ class Database:
         else:
             log.info("server=%s %s", server_id, message or "")
 
-    def _free_port(self, ports: range) -> int:
+    def _free_port(self, ports: range, exclude: set[int] = frozenset()) -> int:
         used = {r[0] for r in self._conn.execute("SELECT port FROM servers WHERE port IS NOT NULL")}
         for p in ports:
-            if p not in used:
+            if p not in used and p not in exclude:
                 return p
         raise NoPortAvailable(f"all ports {ports.start}-{ports.stop - 1} are in use")
 
@@ -114,14 +114,15 @@ class Database:
         return [dict(r) for r in rows]
 
     # ---------- writes ----------
-    def create(self, name: str, owner: str, ports: range) -> dict:
-        """Insert a new server in STARTING with a freshly allocated port."""
+    def create(self, name: str, owner: str, ports: range, exclude: set[int] = frozenset()) -> dict:
+        """Insert a new server in STARTING with a freshly allocated port.
+        `exclude`: ports taken by something outside this database (see Orchestrator.ports_in_use)."""
         server_id = uuid.uuid4().hex[:8]
         now = time.time()
         with self._lock:
             self._conn.execute("BEGIN IMMEDIATE")
             try:
-                port = self._free_port(ports)
+                port = self._free_port(ports, exclude)
                 self._conn.execute(
                     "INSERT INTO servers(id,name,owner,status,port,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
                     (server_id, name, owner, STARTING, port, now, now),
@@ -140,6 +141,7 @@ class Database:
         new_status: str,
         message: str | None = None,
         allocate_port: range | None = None,
+        exclude_ports: set[int] = frozenset(),
         **fields: Any,
     ) -> bool:
         """Atomically move a server to `new_status` iff it is in one of `expected`.
@@ -157,7 +159,7 @@ class Database:
                     self._conn.execute("ROLLBACK")
                     return False
                 if allocate_port is not None:
-                    fields["port"] = self._free_port(allocate_port)
+                    fields["port"] = self._free_port(allocate_port, exclude_ports)
                 fields.update(status=new_status, updated_at=time.time(), message=message)
                 cols = ", ".join(f"{k}=?" for k in fields)
                 self._conn.execute(f"UPDATE servers SET {cols} WHERE id=?", (*fields.values(), server_id))

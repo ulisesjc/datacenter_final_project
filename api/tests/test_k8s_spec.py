@@ -31,6 +31,18 @@ def test_pod_spec_local_backend():
     assert vols == {"world", "archive"}
 
 
+def test_ops_env_only_when_configured():
+    def mc_env(o):
+        pod = client.ApiClient().sanitize_for_serialization(o.build_pod("x"))
+        return {e["name"]: e.get("value") for e in pod["spec"]["containers"][0]["env"]}
+
+    assert "OPS" not in mc_env(orch())
+    # offline mode: names become offline UUIDs (value taken from a real server's log)
+    assert mc_env(orch(mc_ops="tester"))["OPS"] == "dd823a0c-b94a-369f-acd6-ddd287e3180e"
+    # online mode: names pass through for the image to look up
+    assert mc_env(orch(mc_ops="tester, alice", mc_online_mode="TRUE"))["OPS"] == "tester,alice"
+
+
 def test_pod_spec_gcs_with_key():
     pod = client.ApiClient().sanitize_for_serialization(
         orch(storage_backend="gcs", gcs_bucket="b", gcs_key_secret="gcs-key").build_pod("x")

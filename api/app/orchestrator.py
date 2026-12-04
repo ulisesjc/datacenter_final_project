@@ -44,6 +44,7 @@ class Orchestrator(Protocol):
     def backup(self, server_id: str) -> dict: ...
     def delete(self, server_id: str) -> None: ...
     def list_ids(self) -> set[str]: ...
+    def ports_in_use(self) -> set[int]: ...
 
 
 class FakeOrchestrator:
@@ -57,6 +58,7 @@ class FakeOrchestrator:
         self.players: dict[str, int] = {}         # server_id -> online players (tests set this)
         self.fail_backup: set[str] = set()
         self.rcon_down: set[str] = set()
+        self.foreign_ports: set[int] = set()      # node ports held by other services (tests set this)
         self._pods: dict[str, dict] = {}
         self._lock = threading.Lock()
 
@@ -110,3 +112,7 @@ class FakeOrchestrator:
     def list_ids(self) -> set[str]:
         with self._lock:
             return set(self._pods)
+
+    def ports_in_use(self) -> set[int]:
+        with self._lock:
+            return set(self.foreign_ports) | {p["port"] for p in self._pods.values()}

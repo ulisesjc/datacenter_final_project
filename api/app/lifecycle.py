@@ -68,9 +68,18 @@ class Lifecycle:
     def _address(self, port: int) -> str:
         return f"{self.s.node_address}:{port}"
 
+    def _foreign_ports(self) -> set[int]:
+        """Node ports already taken in the cluster (e.g. k3s's Traefik picks two at
+        random), so we never hand one out. Best effort: on error, assume none."""
+        try:
+            return self.orch.ports_in_use()
+        except Exception as e:  # noqa: BLE001
+            log.warning("could not list node ports in use: %s", e)
+            return set()
+
     # ---------- user actions ----------
     def create(self, name: str, owner: str) -> dict:
-        row = self.db.create(name, owner, self.s.ports)
+        row = self.db.create(name, owner, self.s.ports, exclude=self._foreign_ports())
         self._spawn(self.provision, row["id"])
         return row
 
@@ -79,6 +88,7 @@ class Lifecycle:
         if row["status"] not in STARTABLE:
             raise Conflict(f"server is {row['status']}")
         if not self.db.transition(server_id, STARTABLE, STARTING, allocate_port=self.s.ports,
+                                  exclude_ports=self._foreign_ports(),
                                   address=None, player_count=None, stop_intent=None):
             raise Conflict("server changed state concurrently")
         self._spawn(self.provision, server_id)

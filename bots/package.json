@@ -2,11 +2,17 @@
   "name": "mc-platform-bots",
   "private": true,
   "type": "module",
-  "description": "Mineflayer bots that simulate players for testing the orchestrator",
+  "description": "Mineflayer bots and experiments for testing the orchestrator",
+  "engines": { "node": ">=22" },
   "scripts": {
-    "join": "node join.js"
+    "join": "node join.js",
+    "latency": "node latency.js",
+    "persist": "node persist.js",
+    "reaper": "node reaper.js",
+    "capacity": "node capacity.js"
   },
   "dependencies": {
-    "mineflayer": "^4.23.0"
+    "mineflayer": "^4.23.0",
+    "vec3": "^0.1.10"
   }
 }

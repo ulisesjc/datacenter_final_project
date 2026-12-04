@@ -48,6 +48,10 @@ class Settings:
     mc_type: str = _env("MC_TYPE", "PAPER")
     mc_memory: str = _env("MC_MEMORY", "1536M")  # JVM heap; keep below MEM_LIMIT
     mc_online_mode: str = _env("MC_ONLINE_MODE", "FALSE")  # FALSE lets Mineflayer bots join
+    # Comma-separated usernames made server operators. The persistence experiment needs
+    # its bot ("tester") to be op so it can /setblock. In offline mode anyone can claim a
+    # name, so only set this while experimenting, with the firewall limited to your IP.
+    mc_ops: str = _env("MC_OPS", "")
     mem_request: str = _env("MEM_REQUEST", "2Gi")
     mem_limit: str = _env("MEM_LIMIT", "2Gi")
     cpu_request: str = _env("CPU_REQUEST", "500m")

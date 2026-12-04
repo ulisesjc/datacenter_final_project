@@ -66,63 +66,67 @@ Makefile                Common dev commands
 
 ## Phase 0 — Local environment (½ day)
 
-- [ ] `brew install k3d` (k3s inside Docker — the same k3s you'll run on the VM).
-- [ ] `make cluster` — creates a k3d cluster that forwards the UI port (30080)
+- [x] `brew install k3d` (k3s inside Docker — the same k3s you'll run on the VM).
+- [x] `make cluster` — creates a k3d cluster that forwards the UI port (30080)
       and a small game-port range (30100–30109) to localhost.
-- [ ] `make venv test` — runs the unit tests (no cluster needed).
-- [ ] `make dev` — runs the API on your laptop with `ORCHESTRATOR=fake`
+- [x] `make venv test` — runs the unit tests (no cluster needed).
+- [x] `make dev` — runs the API on your laptop with `ORCHESTRATOR=fake`
       so you can click through the UI before touching Kubernetes.
 
 ## Phase 1 — One Minecraft pod by hand (½ day)
 
 Goal: prove the pod spec works before the API depends on it.
 
-- [ ] `make images` — builds `mc-api` and `mc-sidecar`, imports them into k3d.
-- [ ] Run the API locally against the cluster with `ORCHESTRATOR=kube`,
+- [x] `make images` — builds `mc-api` and `mc-sidecar`, imports them into k3d.
+- [x] Run the API locally against the cluster with `ORCHESTRATOR=kube`,
       `RCON_MODE=exec` (your laptop can't reach pod IPs; exec tunnels through the API server).
-- [ ] Create one server through the UI, watch `kubectl -n mc-platform get pods -w`,
+- [x] Create one server through the UI, watch `kubectl -n mc-platform get pods -w`,
       `kubectl describe pod`, and join it with a Minecraft client at `localhost:3010x`.
-- [ ] Tune `MC_MEMORY` / limits until startup is < 2 min (success criterion 1).
+- [x] Tune `MC_MEMORY` / limits until startup is < 2 min (success criterion 1).
 
 ## Phase 2 — Full lifecycle in-cluster (1–2 days)
 
-- [ ] `make deploy` — applies namespace, RBAC, secret, PVC, API deployment.
-- [ ] Verify stop → archive → start restores the world using the **local** storage
+- [x] `make deploy` — applies namespace, RBAC, secret, PVC, API deployment.
+- [x] Verify stop → archive → start restores the world using the **local** storage
       backend (`STORAGE_BACKEND=local`, hostPath on the node).
-- [ ] Verify the reaper: create a server, don't join, confirm it archives after
+- [x] Verify the reaper: create a server, don't join, confirm it archives after
       `IDLE_TIMEOUT_S` + `REAPER_INTERVAL_S`.
-- [ ] Kill the API pod mid-start and mid-stop; confirm `reconcile()` on boot
+- [x] Kill the API pod mid-start and mid-stop; confirm `reconcile()` on boot
       resumes the work (servers aren't stuck in `STARTING`/`STOPPING`).
 
 ## Phase 3 — Google Cloud (1 day)
 
-- [ ] Create a GCS bucket; create a service account with `roles/storage.objectAdmin`
+- [x] Create a GCS bucket; create a service account with `roles/storage.objectAdmin`
       on that bucket only.
-- [ ] Create the `e2-standard-4` VM (Ubuntu), open firewall for `tcp:30080,30100-30199`.
-- [ ] Install k3s: `curl -sfL https://get.k3s.io | sh -`.
-- [ ] Either attach the service account to the VM (pods get credentials from the
+- [x] Create the `e2-standard-4` VM (Ubuntu), open firewall for `tcp:30080,30100-30199`.
+- [x] Install k3s: `curl -sfL https://get.k3s.io | sh -`.
+- [x] Either attach the service account to the VM (pods get credentials from the
       metadata server — no key file) **or** create `gcs-key` secret from a JSON key.
-- [ ] Set `STORAGE_BACKEND=gcs`, `GCS_BUCKET`, `NODE_ADDRESS=<VM external IP>` in
+- [x] Set `STORAGE_BACKEND=gcs`, `GCS_BUCKET`, `NODE_ADDRESS=<VM external IP>` in
       `k8s/api.yaml`, push images (or build on the VM and `k3s ctr images import`).
-- [ ] End-to-end: play with a friend, let it idle, confirm the tarball lands in the
+- [x] End-to-end: play with a friend, let it idle, confirm the tarball lands in the
       bucket (`gcloud storage ls gs://BUCKET/worlds/`), restart, confirm the world.
 
 ## Phase 4 — Testing against success criteria (1–2 days)
 
-Use the Mineflayer bots in `bots/` (the server runs with `ONLINE_MODE=FALSE`
-so bots can join without Microsoft accounts — use a whitelist on the real server).
+Scripts in `bots/` drive the REST API and Mineflayer bots, print PASS/FAIL, and
+write CSV to `bots/results/`. Each cleans up the servers it creates (also on Ctrl+C).
+Run them on the VM's real setup — see README "Experiments" for the exact commands.
 
-- [ ] **Provisioning latency** — `bots/latency.js`: time `POST /servers` → bot
-      spawned. Record cold (no archive) vs warm (restore) over 10 runs.
-- [ ] **Persistence** — `bots/persist.js`: bot places a block at a known
-      coordinate, stop, start, bot checks the block. Loop 20×; also compare
-      sha256 of the tarball's `level.dat` across cycles.
-- [ ] **Idle reaping accuracy** — set `IDLE_TIMEOUT_S=120`. Server A has a bot
-      connected the whole time; server B is empty. Assert B is archived within
-      120 s + 60 s and A is never stopped. Read timing from `/servers/{id}/events`.
-- [ ] **Resource limits** — create servers until the node is out of memory
-      requests; assert the extra one reports `PENDING` (not crash-looping), then
-      starts once another server stops. Use `kubectl top pod` to confirm limits.
+- [ ] **Provisioning latency** — `latency.js --runs 10`: request → READY and
+      request → bot spawned, cold (new world) vs warm (restore from GCS). Target ≤ 120 s.
+- [ ] **Persistence** — `persist.js --cycles 20`: each cycle the bot verifies every
+      earlier block, places a new one, then stop → archive → restore. Needs `MC_OPS=tester`.
+- [ ] **Idle reaping accuracy** — `reaper.js --timeout 120 --interval 30` with matching
+      `IDLE_TIMEOUT_S`/`REAPER_INTERVAL_S`: empty server stops within [timeout, timeout+interval];
+      occupied server never stops, then stops within ±interval of the timeout after the bot leaves.
+- [ ] **Resource limits** — `capacity.js --max 10`: create until one is `PENDING`
+      (Insufficient memory), check it stays PENDING, stop one, time until it's READY.
+      Watch `kubectl -n mc-platform top pods` during the run.
+
+Dry runs on a local k3d cluster (2 latency runs, 3 persistence cycles, 60 s reaper,
+3 GB reservations) all passed: cold join 38–47 s, warm join 26–30 s; idle server
+reaped at 69 s (60–75 s expected); overflow server PENDING then READY 30 s after a stop.
 
 ## Phase 5 — Report and demo
 

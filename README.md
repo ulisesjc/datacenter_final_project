@@ -108,6 +108,39 @@ to the local folder. After pulling new code: `git pull && make images-k3s && mak
 
 Check saved worlds: `gcloud storage ls -l gs://BUCKET/worlds/**`
 
+## Experiments
+
+One script per success criterion in `bots/`. They talk to the platform over its REST
+API, use bots as players, print PASS/FAIL, and save CSV to `bots/results/`. Every
+server they create is deleted at the end (also on Ctrl+C). Run them from your Mac
+against the VM (your IP must be allowed through the firewall); Node 22+ recommended.
+
+```bash
+cd bots && npm install
+export API_URL=http://YOUR_STATIC_IP:30080 MC_PASSWORD=<shared password>
+```
+
+Some need API settings changed first. Run those `kubectl` lines **on the VM**; each
+restarts the API (fine between experiments, nothing is lost).
+
+```bash
+# 1. Latency (~15 min)
+node latency.js --runs 10
+
+# 2. Persistence (~20 min) — the bot must be an operator to place blocks
+#    VM:  kubectl -n mc-platform set env deploy/mc-api MC_OPS=tester
+node persist.js --cycles 20
+#    VM:  kubectl -n mc-platform set env deploy/mc-api MC_OPS-          (undo: anyone could claim "tester")
+
+# 3. Idle reaping (~10 min)
+#    VM:  kubectl -n mc-platform set env deploy/mc-api IDLE_TIMEOUT_S=120 REAPER_INTERVAL_S=30
+node reaper.js --timeout 120 --interval 30
+#    VM:  kubectl -n mc-platform set env deploy/mc-api IDLE_TIMEOUT_S=600 REAPER_INTERVAL_S=60
+
+# 4. Resource limits (~6 min) — needs IDLE_TIMEOUT_S longer than the run (600 is fine)
+node capacity.js --max 10           # VM, in another terminal: kubectl -n mc-platform top pods
+```
+
 ## How it works
 
 | Piece | Where |

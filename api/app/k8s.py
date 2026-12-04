@@ -11,8 +11,10 @@ Each game server is one pod + one NodePort service, both named `mc-<id>`:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import uuid
 
 from kubernetes import client, config
 from kubernetes.client.rest import ApiException
@@ -39,6 +41,22 @@ FAILED_WAIT_REASONS = {
 
 def _name(server_id: str) -> str:
     return f"mc-{server_id}"
+
+
+def offline_uuid(name: str) -> str:
+    """The UUID an offline-mode server gives a player: Java's
+    UUID.nameUUIDFromBytes("OfflinePlayer:" + name), an MD5-based version-3 UUID."""
+    return str(uuid.UUID(bytes=hashlib.md5(f"OfflinePlayer:{name}".encode()).digest(), version=3))
+
+
+def ops_value(names: str, online_mode: str) -> str:
+    """Value for the image's OPS variable. The image looks names up in Mojang's
+    online account database, whose UUIDs don't match an offline-mode server's,
+    so in offline mode we pass the offline UUIDs instead."""
+    entries = [n.strip() for n in names.split(",") if n.strip()]
+    if online_mode.upper() != "FALSE":
+        return ",".join(entries)
+    return ",".join(e if len(e.replace("-", "")) == 32 else offline_uuid(e) for e in entries)
 
 
 class K8sError(Exception):
@@ -110,11 +128,12 @@ class KubeOrchestrator:
         def env(name: str, value: str) -> client.V1EnvVar:
             return client.V1EnvVar(name=name, value=value)
 
+        extra_env = [env("OPS", ops_value(s.mc_ops, s.mc_online_mode))] if s.mc_ops else []
         minecraft = client.V1Container(
             name="minecraft",
             image=s.mc_image,
             image_pull_policy=s.image_pull_policy,
-            env=[
+            env=extra_env + [
                 env("EULA", "TRUE"),
                 env("TYPE", s.mc_type),
                 env("VERSION", s.mc_version),
@@ -287,6 +306,12 @@ class KubeOrchestrator:
             except ApiException as e:
                 if e.status != 404:
                     raise K8sError(_api_error(e)) from e
+
+    def ports_in_use(self) -> set[int]:
+        """Every node port allocated anywhere in the cluster (needs the cluster-wide
+        'list services' permission in k8s/rbac.yaml)."""
+        svcs = self.core.list_service_for_all_namespaces()
+        return {p.node_port for s in svcs.items for p in (s.spec.ports or []) if p.node_port}
 
     def list_ids(self) -> set[str]:
         pods = self.core.list_namespaced_pod(self.s.namespace, label_selector=f"{MANAGED_LABEL}={MANAGED_VALUE}")
