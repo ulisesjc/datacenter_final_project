@@ -75,8 +75,8 @@ The project uses the four cloud technologies from the proposal: a **REST API**,
 
 ![Architecture](figures/architecture.png)
 
-*Figure 1. The system as built. Blue boxes are code and containers written for this
-project; gray boxes are third-party software; orange is Google Cloud.*
+*Figure 1. The system as built: a k3s cluster on one GCP VM, one game server pod per
+server, and world saves in Google Cloud Storage.*
 
 Everything runs in a k3s cluster on one VM. The **API pod** holds the REST API, which also
 serves the web page, the background **lifecycle workers**, the **idle reaper**, and the
