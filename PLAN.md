@@ -113,14 +113,14 @@ Scripts in `bots/` drive the REST API and Mineflayer bots, print PASS/FAIL, and
 write CSV to `bots/results/`. Each cleans up the servers it creates (also on Ctrl+C).
 Run them on the VM's real setup — see README "Experiments" for the exact commands.
 
-- [ ] **Provisioning latency** — `latency.js --runs 10`: request → READY and
+- [x] **Provisioning latency** — `latency.js --runs 10`: request → READY and
       request → bot spawned, cold (new world) vs warm (restore from GCS). Target ≤ 120 s.
-- [ ] **Persistence** — `persist.js --cycles 20`: each cycle the bot verifies every
+- [~] **Persistence** (3 cycles on local k3s; by hand on GCP) — `persist.js --cycles 20`: each cycle the bot verifies every
       earlier block, places a new one, then stop → archive → restore. Needs `MC_OPS=tester`.
-- [ ] **Idle reaping accuracy** — `reaper.js --timeout 120 --interval 30` with matching
+- [~] **Idle reaping accuracy** (local k3s, 60 s timeout) — `reaper.js --timeout 120 --interval 30` with matching
       `IDLE_TIMEOUT_S`/`REAPER_INTERVAL_S`: empty server stops within [timeout, timeout+interval];
       occupied server never stops, then stops within ±interval of the timeout after the bot leaves.
-- [ ] **Resource limits** — `capacity.js --max 10`: create until one is `PENDING`
+- [x] **Resource limits** — `capacity.js --max 10`: create until one is `PENDING`
       (Insufficient memory), check it stays PENDING, stop one, time until it's READY.
       Watch `kubectl -n mc-platform top pods` during the run.
 
@@ -130,9 +130,9 @@ reaped at 69 s (60–75 s expected); overflow server PENDING then READY 30 s aft
 
 ## Phase 5 — Report and demo
 
-- [ ] Architecture diagram updated with any changes (e.g. `RCON_MODE`, local backend).
-- [ ] Graphs: latency distribution, reap timing vs. timeout.
-- [ ] Short demo video: UI → join → idle → archived → restart → world intact.
+- [x] Architecture diagram updated: `docs/figures/architecture.png`.
+- [x] Graphs: `docs/figures/` (latency, capacity memory, per-server usage). Report: `docs/REPORT.md`.
+- [ ] Presentation video with live demo — plan and script in `docs/VIDEO.md`.
 
 ## Phase 6 — Extensions (only if time allows, in the doc's order)
 

@@ -4,7 +4,12 @@ CSCI4253 final project. A small platform that launches Minecraft servers on
 Kubernetes (k3s) when friends want to play, archives the world to Google Cloud
 Storage when they leave, and restores it next time.
 
-See **[PLAN.md](PLAN.md)** for the build plan, state machine, and test plan.
+- **[Project report](docs/REPORT.md)**: goals, components, architecture, testing,
+  measured results and bottlenecks
+- [Build plan](PLAN.md): phases, state machine, test plan
+- Experiment data: [`bots/results/`](bots/results/); charts: [`docs/figures/`](docs/figures/)
+
+![Architecture](docs/figures/architecture.png)
 
 ## Quick start
 
