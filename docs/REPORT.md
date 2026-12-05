@@ -73,7 +73,7 @@ The project uses the four cloud technologies from the proposal: a **REST API**,
 
 ## 3. Architecture
 
-![Architecture](figures/architecture.png)
+![Architecture](figures/architecture-diagram.png)
 
 *Figure 1. The system as built: a k3s cluster on one GCP VM, one game server pod per
 server, and world saves in Google Cloud Storage.*

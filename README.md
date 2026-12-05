@@ -8,7 +8,7 @@ off. Next time you start it, the world comes back.
 
 The full write-up is in `docs/report.tex` (also readable as [docs/REPORT.md](docs/REPORT.md)).
 
-![Architecture](docs/figures/architecture.png)
+![Architecture](docs/figures/architecture-diagram.png)
 
 ## Code layout
 
