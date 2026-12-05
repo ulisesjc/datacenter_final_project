@@ -5,7 +5,8 @@ Kubernetes (k3s) when friends want to play, archives the world to Google Cloud
 Storage when they leave, and restores it next time.
 
 - **[Project report](docs/REPORT.md)**: goals, components, architecture, testing,
-  measured results and bottlenecks
+  measured results and bottlenecks. LaTeX source for the PDF:
+  [`docs/report.tex`](docs/report.tex) (uses the images in `docs/figures/`)
 - [Build plan](PLAN.md): phases, state machine, test plan
 - Experiment data: [`bots/results/`](bots/results/); charts: [`docs/figures/`](docs/figures/)
 

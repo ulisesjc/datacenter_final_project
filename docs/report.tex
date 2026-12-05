@@ -1,0 +1,744 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{float}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+% Figures live in docs/figures/ (compile this file from docs/, or upload figures/ next to it)
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf}
+\setlist{noitemsep,topsep=3pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\state}[1]{\texttt{#1}}
+
+\title{CSCI4253 Final Project Report:\\
+On-Demand Game Server Orchestration Platform}
+\author{Ulises Cortez}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{center}
+\textbf{Participants:} Ulises Cortez \\
+\textbf{Code:} \url{https://github.com/ulisesjc/datacenter_final_project}
+\end{center}
+
+%============================================================
+\section{Project Goals: What Was Accomplished}
+
+Friends who want to play Minecraft together need someone to host a server. Commercial
+hosts charge a flat monthly fee for a machine that runs 24/7, even though the server sits
+empty most of the time.
+
+This project built a small cloud platform that runs a Minecraft server \emph{only while
+people are playing} and keeps the world safe in between. From a web page, a user can
+create a server, get an address to paste into Minecraft, and play. Behind the page, the
+platform:
+
+\begin{itemize}
+  \item \textbf{starts each server as an isolated container on Kubernetes} with its own
+        memory and CPU limits, and gives it its own network port;
+  \item \textbf{saves the world to Google Cloud Storage} when the server shuts down,
+        deletes the server's container to free the compute, and \textbf{restores the
+        world} the next time it starts;
+  \item \textbf{watches player activity} and shuts down servers that have been empty for
+        10 minutes;
+  \item \textbf{reports a server as \state{PENDING}} instead of overloading the machine
+        when it is full, and starts it automatically once there is room.
+\end{itemize}
+
+\noindent All of this runs on Google Cloud and was measured there
+(Table~\ref{tab:goals}).
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{@{}p{0.36\textwidth} Y@{}}
+\toprule
+\textbf{Goal from the proposal} & \textbf{Result} \\
+\midrule
+Joinable within about 2 minutes &
+  $\checkmark$ All 20 measured starts joinable within \textbf{102\,s} (median 79\,s new
+  world, 65\,s restored). \\
+Worlds survive shutdown and restore &
+  $\checkmark$ Verified on GCP by hand and automatically over repeated cycles. \\
+Empty servers shut down on time; busy ones never &
+  $\checkmark$ Empty server stopped within the timeout plus one check interval; a server
+  with a player on it was never stopped. \\
+When full, new requests wait instead of overloading &
+  $\checkmark$ \textbf{7} servers fit on one VM; the 8th waited as \state{PENDING}, then
+  started automatically. \\
+\bottomrule
+\end{tabularx}
+\caption{Proposal goals and measured results.}
+\label{tab:goals}
+\end{table}
+
+The project uses the four cloud technologies from the proposal: a \textbf{REST API},
+\textbf{containers} orchestrated by Kubernetes, \textbf{object storage} (Google Cloud
+Storage), and a \textbf{database} (SQLite).
+
+%============================================================
+\section{Software and Hardware Components}
+
+\subsection{Hardware}
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{0.42\textwidth} Y@{}}
+\toprule
+\textbf{Component} & \textbf{Role} \\
+\midrule
+Google Compute Engine VM, \code{e2-standard-4} (4 vCPU, 16\,GB RAM), Ubuntu 24.04 &
+  Runs the whole platform as a one-node k3s cluster; static external IP. \\
+Development laptop (Apple Silicon Mac) &
+  Development and local testing with k3d (k3s inside Docker). \\
+Player computers & Minecraft Java Edition client and a web browser. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Software}
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{0.36\textwidth} Y@{}}
+\toprule
+\textbf{Component} & \textbf{Role} \\
+\midrule
+k3s (Kubernetes) & Runs everything as containers; schedules game servers, enforces
+  limits, runs readiness checks. \\
+Docker & Builds the container images. \\
+FastAPI (Python) + uvicorn & REST API; serves the web page; runs the lifecycle workers
+  and the idle reaper. \\
+HTML / CSS / JavaScript & Web page that calls the API with \code{fetch()}. \\
+Kubernetes Python client & Lets the API control pods and services, read their status, and
+  run commands in containers. \\
+SQLite (on a Kubernetes persistent volume) & Server state, ports, last activity, event
+  log. \\
+\code{itzg/minecraft-server} image, Paper 26.1.2 on Java 25 & The Minecraft server, with
+  RCON and a health check built in. \\
+Backup sidecar / restore init container (Python, written for this project) & Archive and
+  upload worlds; download and unpack them. \\
+Google Cloud Storage & Stores world archives while servers are off. \\
+RCON (client written for this project) & Player counts and saving before shutdown. \\
+Google Cloud IAM and firewall & VM service account limited to the bucket; firewall
+  limited to known IPs. \\
+pytest, Mineflayer (Node.js) & Automated tests and scripted bot players for
+  experiments. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%============================================================
+\section{Architecture}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{architecture.png}
+  \caption{The system as built. Blue boxes are code and containers written for this
+  project; gray boxes are third-party software; orange is Google Cloud.}
+  \label{fig:architecture}
+\end{figure}
+
+Everything runs in a k3s cluster on one VM (Figure~\ref{fig:architecture}). The
+\textbf{API pod} holds the REST API (which also serves the web page), the background
+\textbf{lifecycle workers}, the \textbf{idle reaper}, and the \textbf{SQLite} database on
+a persistent volume. Each running Minecraft server is a \textbf{game server pod} with three
+containers sharing one volume (\code{/data}, the world files):
+
+\begin{itemize}
+  \item \code{restore}, an init container that downloads the saved world before the
+        server starts;
+  \item \code{minecraft}, the game server;
+  \item \code{backup}, a sidecar that archives and uploads the world when the API asks it
+        to.
+\end{itemize}
+
+\noindent A \textbf{NodePort service} gives each server its own port (30100--30109) on the
+VM's public IP. Worlds live in \textbf{Cloud Storage} while servers are off.
+
+%============================================================
+\section{Interaction of the Components}
+
+\subsection{Server states}
+
+Each server moves through these states, stored in SQLite:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{From} & \textbf{To} & \textbf{When} \\
+\midrule
+(new) or \state{ARCHIVED} / \state{FAILED} & \state{STARTING} & user creates or starts the server \\
+\state{STARTING} & \state{PENDING} & the VM has no room; waits for capacity \\
+\state{PENDING} & \state{STARTING} & room appears; the pod is scheduled \\
+\state{STARTING} & \state{READY} & the readiness check passes; the address is shown \\
+\state{READY} & \state{STOPPING} & empty past the idle timeout, or the user clicks Stop \\
+\state{STOPPING} & \state{ARCHIVED} & world saved to Cloud Storage, pod deleted \\
+\state{STOPPING} & \state{READY} & the backup failed; the server keeps running \\
+any active state & \state{FAILED} & crash, startup timeout, or the pod disappeared \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Every change is an atomic \textbf{compare-and-set} in SQLite: it only succeeds if the
+server is still in the expected state. This prevents two simultaneous requests from both
+starting, or both stopping, the same server. Every change is also written to an event log
+with a timestamp, available at \code{GET /servers/\{id\}/events}.
+
+\subsection{Creating or starting a server}
+\begin{enumerate}
+  \item The user clicks \emph{Create} (or \emph{Start}); the page sends
+        \code{POST /servers} (or \code{POST /servers/\{id\}/start}).
+  \item The API records the server as \state{STARTING} and assigns it a free port,
+        skipping any port already used in the cluster. It \textbf{returns immediately};
+        the rest happens in a background thread.
+  \item The API asks the Kubernetes API to create the server's NodePort service and pod.
+        This step can safely be repeated after a crash.
+  \item Kubernetes schedules the pod. If there is not enough memory or CPU, the pod waits
+        and the API marks the server \state{PENDING}; it starts by itself when room
+        appears.
+  \item The \code{restore} init container downloads \code{worlds/<id>/world.tar.gz} from
+        Cloud Storage (if it exists) and unpacks it into \code{/data}. Then Minecraft
+        starts.
+  \item Kubernetes' readiness check (\code{mc-health}) passes once the server answers a
+        status ping. The API, checking every 3\,s, sets the server to \state{READY} with
+        its address (\code{VM\_IP:port}) and starts its idle clock.
+  \item The page, refreshing every 3\,s, shows the address, and the player pastes it into
+        Minecraft.
+\end{enumerate}
+If the pod crashes or the server is not ready within 5 minutes, the API deletes the pod and
+marks the server \state{FAILED} with the reason. The world in Cloud Storage is untouched.
+
+\subsection{Idle detection and shutdown}
+\begin{enumerate}
+  \item Every 60\,s the \textbf{idle reaper} asks each \state{READY} server for its player
+        count over RCON (\code{list}). If players are online, it records the time.
+  \item If a server has had no players for longer than the idle timeout (10 minutes), the
+        reaper starts a shutdown. A user can also click \emph{Stop}.
+  \item The server becomes \state{STOPPING}. The API sends \code{save-off} and
+        \code{save-all flush} over RCON so the world on disk is complete, then runs
+        \code{worldsync.py backup} inside the \code{backup} sidecar through the Kubernetes
+        exec API. The sidecar packs the world, verifies the archive, keeps the previous one
+        as \code{world.prev.tar.gz}, and uploads.
+  \item \textbf{Only after a successful upload} does the API delete the pod and service,
+        freeing the memory, CPU and port. The server becomes \state{ARCHIVED}.
+\end{enumerate}
+\textbf{Safety rules.} If the backup fails, the server is put back to \state{READY} and
+kept running; the reaper retries a minute later, so a failed upload never loses a world.
+If a server's player count can't be read, the reaper leaves it running.
+
+\subsection{Recovering from an API crash}
+The API's background work runs in threads, so a crash interrupts it. When the API starts,
+it \textbf{reconciles}: it resumes every server left in \state{STARTING}, \state{PENDING} or
+\state{STOPPING}, and deletes game pods that the database has no record of. This was tested
+by killing the API pod in the middle of a start and in the middle of a stop.
+
+\subsection{REST API}
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{0.38\textwidth} Y@{}}
+\toprule
+\textbf{Method and path} & \textbf{Effect} \\
+\midrule
+\code{POST /login} & Shared password + display name $\to$ signed token. \\
+\code{GET /servers}, \code{GET /servers/\{id\}} & List servers / one server's status,
+  address, players. \\
+\code{POST /servers} & Create and start a server (returns at once). \\
+\code{POST /servers/\{id\}/start} & Restore the saved world and start. \\
+\code{POST /servers/\{id\}/stop} & Save, archive, and release the server's compute and
+  port. \\
+\code{DELETE /servers/\{id\}} & Same as stop; with \code{?purge=true} also deletes the
+  server and its saved world. \\
+\code{GET /servers/\{id\}/events} & The server's state-change log. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%============================================================
+\section{Components in Detail}
+
+For each component: its purpose, why it was chosen (advantages and disadvantages), and how
+it interacts with the other components.
+
+\subsection{Google Compute Engine VM}
+\textbf{Purpose.} The machine everything runs on: one \code{e2-standard-4} (4 vCPU, 16\,GB
+RAM) with a static external IP that players connect to. A firewall rule opens only the web
+page port (30080) and the game ports (30100--30109), and only to allowed IP addresses. The
+VM runs as a dedicated service account whose only permission is reading and writing the
+world bucket.
+
+\textbf{Why.} A single VM is the cheapest way to get a real cloud deployment, and it can be
+stopped when not in use (about \$0.13/hour while running).
+\begin{itemize}
+  \item \emph{Advantages:} simple, cheap, full control. The attached service account means
+        no password or key file for Cloud Storage is stored anywhere.
+  \item \emph{Disadvantages:} one machine caps the whole platform (7 servers; see
+        Section~\ref{sec:workload}) and is a single point of failure. A managed service
+        (GKE) would add autoscaling and redundancy, but at more cost and complexity than
+        this project needed.
+\end{itemize}
+\textbf{Interactions.} Hosts the k3s cluster. Its service account gives the pods access to
+Cloud Storage. Its static IP is the address shown to players.
+
+\subsection{k3s (Kubernetes)}
+\textbf{Purpose.} Runs every part of the platform as containers. It schedules each game
+server pod, enforces its memory and CPU limits, restarts crashed containers, runs the
+readiness check that says when a server is joinable, and exposes each server on its own
+port.
+
+\textbf{Why.} k3s is a complete, certified Kubernetes in a single small binary, made for
+small machines, and one command installs it. The same k3s also runs locally inside Docker
+(k3d), so the whole system was developed and tested on a laptop before moving to the cloud.
+\begin{itemize}
+  \item \emph{Advantages:} real Kubernetes features (scheduling against resource requests,
+        probes, RBAC, persistent volumes) with low overhead, about 1.8\,GiB of RAM measured
+        with no game servers running. It behaves the same locally and in the cloud.
+  \item \emph{Disadvantages:} a single-node cluster has no failover. k3s also starts
+        components this project doesn't use, such as the Traefik ingress, whose randomly
+        chosen ports once collided with the game port range during testing. The API now
+        skips any port already in use in the cluster.
+\end{itemize}
+\textbf{Interactions.} The API creates, inspects, runs commands in, and deletes pods and
+services through the Kubernetes API. The scheduler is what holds a new server as
+\state{PENDING} when the VM is full. An RBAC role limits the API to its own namespace, plus
+read-only listing of services cluster-wide for the port check.
+
+\subsection{Containers (Docker images)}
+\textbf{Purpose.} Package each piece so it runs the same everywhere. There are three images:
+\code{mc-api} (the API, written for this project), \code{mc-sidecar} (backup and restore,
+written for this project), and \code{itzg/minecraft-server} (the game server, third-party).
+
+\textbf{Why.} Kubernetes runs containers, and containers isolate each game server (its own
+filesystem, memory and CPU limits) from the others on the same VM.
+\begin{itemize}
+  \item \emph{Advantages:} reproducible builds; every Python dependency is pinned, a change
+        made after a new FastAPI release broke a fresh build mid-project. Servers are
+        isolated from each other.
+  \item \emph{Disadvantages:} images are built on the VM itself, because the development
+        laptop (ARM) and the VM (x86) need different builds. A container registry would
+        avoid that.
+\end{itemize}
+\textbf{Interactions.} k3s runs them; each game server pod combines all three kinds.
+
+\subsection{REST API (FastAPI, Python)}
+\textbf{Purpose.} The only entry point for users. It serves the web page, checks the shared
+password, and provides the operations listed in Section~4.5. Slow work (starting a pod,
+archiving a world) runs in background threads, so every request returns at once with the
+server's new status.
+
+\textbf{Why.} FastAPI is a light, fast Python framework with automatic request validation
+and generated API documentation (\code{/docs}), and Python has an official Kubernetes
+client.
+\begin{itemize}
+  \item \emph{Advantages:} small, readable code. It is easy to test: the test suite runs the
+        real API against a simulated cluster.
+  \item \emph{Disadvantages:} keeping state in SQLite means only one copy of the API can
+        run. Work in threads is lost if the API crashes, which is why it resumes unfinished
+        work on startup (Section~4.4).
+\end{itemize}
+\textbf{Interactions.} Receives HTTP from the web page; reads and writes SQLite; calls the
+Kubernetes API; talks RCON to game servers; tells the backup sidecar to archive.
+
+\subsection{Web page (HTML, CSS, JavaScript)}
+\textbf{Purpose.} What users see. They log in with a name and the shared password; create,
+start, stop and delete servers; and see each one's status, address, player count, and when
+it will shut down if left empty.
+
+\textbf{Why.} Plain HTML and JavaScript using \code{fetch()}: no build step and nothing to
+install.
+\begin{itemize}
+  \item \emph{Advantages:} tiny and served by the API itself. It refreshes every 3\,s, so
+        status changes appear without reloading.
+  \item \emph{Disadvantages:} polling is simpler but more wasteful than pushing updates. The
+        page is plain HTTP, so the password is not encrypted in transit. That is acceptable
+        for a class demo with the firewall limited to known IPs, but not for public use.
+\end{itemize}
+\textbf{Interactions.} Calls the REST API only.
+
+\subsection{SQLite}
+\textbf{Purpose.} Stores each server's name, owner, status, port, address, last time a
+player was seen, and whether a saved world exists, plus a log of every status change. It
+lives on a Kubernetes persistent volume, so it survives the API pod being replaced.
+
+\textbf{Why.} No separate database server to run, and the data is small.
+\begin{itemize}
+  \item \emph{Advantages:} zero setup. Transactions make the compare-and-set status changes
+        and port allocation safe. The event log made debugging much easier and provided the
+        server-side timings used in the experiments.
+  \item \emph{Disadvantages:} one file on one disk means one API instance and no sharing
+        between machines. The proposal's first extension (Redis) addresses this.
+\end{itemize}
+\textbf{Interactions.} Read and written only by the API.
+
+\subsection{Kubernetes Python client}
+\textbf{Purpose.} How the API controls the cluster: build pod and service definitions,
+create and delete them, read pod status (to detect ``ready'', ``waiting for room'' and
+crashes), list ports in use, and run commands inside containers (\code{exec}).
+
+\textbf{Why.} It is the official library, with a typed model for every Kubernetes object.
+\begin{itemize}
+  \item \emph{Advantages:} complete. Pod definitions are Python objects, checked by unit
+        tests without a cluster.
+  \item \emph{Disadvantages:} verbose, and some errors are surprising. Re-creating a
+        service that already exists returns ``port already allocated'' instead of
+        ``already exists'', which caused a real bug when resuming after a crash
+        (Section~\ref{sec:bugs}).
+\end{itemize}
+\textbf{Interactions.} Used by the API to talk to the Kubernetes API server.
+
+\subsection{Minecraft server container (\code{itzg/minecraft-server}, Paper)}
+\textbf{Purpose.} The game itself, configured entirely by environment variables (version,
+memory, RCON password). It includes \code{mc-health}, used as the readiness check:
+Kubernetes only marks the pod ready once the server answers a status ping.
+
+\textbf{Why.} It is the most widely used Minecraft server image and handles downloading the
+server, accepting the EULA, and configuration. Paper is a faster drop-in replacement for the
+official server.
+\begin{itemize}
+  \item \emph{Advantages:} no custom server image to maintain. RCON and the health check are
+        built in.
+  \item \emph{Disadvantages:} it downloads the server jar and default configs from the
+        internet on every start (about 20\,s per start, measured), because each pod starts
+        with an empty disk. Versions also needed care: ``latest'' Minecraft required Java
+        25, and the test bots don't support the newest release, so the platform pins Paper
+        26.1.2 on the Java 25 image.
+\end{itemize}
+\textbf{Interactions.} Players connect to it through its NodePort service. The API sends it
+RCON commands. It shares the \code{/data} volume with the backup containers.
+
+\subsection{Backup sidecar and restore init container}
+\textbf{Purpose.} Move worlds between the pod and Cloud Storage. Both use the same small
+Python program, \code{worldsync.py}:
+\begin{itemize}
+  \item \textbf{restore} runs as an \emph{init container}. Before Minecraft starts, it
+        downloads the server's saved world, if there is one, and unpacks it into
+        \code{/data}.
+  \item \textbf{backup} runs as a \emph{sidecar} that stays idle until the API runs
+        \code{worldsync.py backup} inside it at shutdown. It packs the world into a
+        \code{.tar.gz}, leaving out files the server downloads again (jars, libraries,
+        logs). It checks that the archive reads back correctly, keeps the previous archive,
+        and uploads.
+\end{itemize}
+\textbf{Why.} Keeping storage separate from the game server leaves the Minecraft image
+unmodified and lets the backup code be tested on its own. Init containers and sidecars are
+the standard Kubernetes pattern for this.
+\begin{itemize}
+  \item \emph{Advantages:} the world is always saved before the pod is deleted, and a failed
+        backup keeps the server running.
+  \item \emph{Disadvantages:} the whole world is uploaded on every stop, so shutdown time
+        grows with world size. Worlds in testing were 0.8--7\,MB.
+\end{itemize}
+\textbf{Interactions.} Reads and writes the shared \code{/data} volume. Uploads to and
+downloads from Cloud Storage. The API triggers the backup through the Kubernetes exec API.
+
+\subsection{Google Cloud Storage}
+\textbf{Purpose.} Keeps every world while its server is off, at
+\code{worlds/<id>/world.tar.gz}, plus the previous version for one-step rollback.
+
+\textbf{Why.} Cheap, durable object storage that is independent of the VM. That
+independence is what lets the platform delete a server's compute completely without losing
+the world.
+\begin{itemize}
+  \item \emph{Advantages:} worlds survive the pod being deleted, the VM being stopped, or
+        the VM being lost. Each upload replaces the old object in one step, so a
+        half-finished upload never leaves a corrupt world. Access uses the VM's service
+        account, with no key files.
+  \item \emph{Disadvantages:} every start of an existing world needs a download first. Even
+        so, restored worlds started about 18\,s faster than new ones, because the terrain
+        already exists.
+\end{itemize}
+\textbf{Interactions.} The backup sidecar writes to it, the restore init container reads
+from it, and the API deletes from it when a server is permanently removed.
+
+\subsection{RCON}
+\textbf{Purpose.} Minecraft's remote console protocol. The API uses it to ask how many
+players are online (\code{list}) and to save the world to disk right before a backup.
+
+\textbf{Why.} It is built into the Minecraft server, so no plugin is needed. The client is
+about 60 lines of Python.
+\begin{itemize}
+  \item \emph{Advantages:} simple and direct. The RCON port is reachable only inside the
+        cluster.
+  \item \emph{Disadvantages:} it requires polling. If RCON can't be reached, the reaper
+        treats the server as busy and never shuts it down. That is safe, but it could keep
+        a broken server running.
+\end{itemize}
+\textbf{Interactions.} The API's idle reaper and stop workflow call the Minecraft container.
+
+\subsection{Idle reaper}
+\textbf{Purpose.} The part of the API that saves money (Section~4.3).
+
+\textbf{Why.} It is a loop inside the API rather than a separate service, which is all
+that is needed at this scale.
+\begin{itemize}
+  \item \emph{Advantages:} simple. It was measured to stop empty servers on time and never
+        stop a server with a player on it.
+  \item \emph{Disadvantages:} it is only as precise as its check interval: shutdown happens
+        between the timeout and the timeout plus 60\,s. It only runs while the API is up.
+\end{itemize}
+\textbf{Interactions.} Uses RCON for player counts, SQLite for the last-seen time, and the
+lifecycle code to shut a server down.
+
+\subsection{Testing tools: pytest, simulated cluster, Mineflayer bots}
+\textbf{Purpose.} Test the system automatically (Section~\ref{sec:testing}).
+
+\textbf{Why.} Real players can't be used for repeatable tests. Mineflayer is the standard
+library for scripted Minecraft clients.
+\begin{itemize}
+  \item \emph{Advantages:} repeatable, measurable tests of the real system, including on
+        GCP.
+  \item \emph{Disadvantages:} Mineflayer supports only some Minecraft versions, which forced
+        the version pin. The bots also need the server's offline mode (no Microsoft login),
+        which must not be used for real play without a firewall or a whitelist.
+\end{itemize}
+\textbf{Interactions.} Bots connect to game servers like players do. The scripts call the
+REST API.
+
+%============================================================
+\section{Debugging and Testing}
+\label{sec:testing}
+
+\subsection{How the system was debugged}
+The platform was built in stages, each run end to end before moving on:
+\begin{enumerate}
+  \item \textbf{API with a simulated cluster} on the laptop, with no Kubernetes at all,
+        to test the lifecycle logic and the web page.
+  \item \textbf{API on the laptop driving a real local cluster} (k3d): the Minecraft pods
+        were real, but errors appeared directly in a terminal.
+  \item \textbf{API inside the local cluster}, deployed with the same manifests used in the
+        cloud.
+  \item \textbf{The same deployment on the GCP VM}, with Cloud Storage replacing a local
+        folder.
+\end{enumerate}
+The main tools were:
+\begin{itemize}
+  \item \code{kubectl get pods -w}, \code{kubectl describe pod}, \code{kubectl logs}
+        (including \code{--previous} for a crashed container), and Kubernetes events, which
+        are kept for an hour even after a pod is deleted;
+  \item the API's \textbf{event log} (\code{GET /servers/\{id\}/events}), which records
+        every status change with a server-side timestamp and the reason for it;
+  \item reproducing a failing container directly with \code{docker run} and the same
+        settings;
+  \item inspecting the SQLite database and the bucket (\code{gcloud storage ls}).
+\end{itemize}
+
+\subsection{Bugs found and fixed}
+\label{sec:bugs}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.27\textwidth} p{0.23\textwidth} Y@{}}
+\toprule
+\textbf{Symptom} & \textbf{How it was found} & \textbf{Cause and fix} \\
+\midrule
+New servers went \state{FAILED} with \code{CrashLoopBackOff} &
+  Ran the same image in Docker and read its log &
+  ``Latest'' Minecraft needs \textbf{Java 25}; the image was pinned to Java 21. Switched to
+  the Java 25 image. \\
+Killing the API mid-start left the server \state{FAILED} (``port already allocated'') &
+  Crash-recovery test plus the API log &
+  Re-creating an existing NodePort service gives an unexpected error. Pod and service
+  creation now check first, so it can be repeated safely. \\
+Test bots couldn't join (``No data available for version 26.3'') &
+  Bot error output &
+  Mineflayer doesn't support the newest Minecraft. Pinned Paper \textbf{26.1.2} and
+  verified that a bot joins. \\
+On the fresh GCP build, the API restarted every minute &
+  \code{kubectl logs --previous} showed a \code{TypeError} on every request &
+  A \textbf{new FastAPI release} broke request handling. Pinned every Python dependency to
+  known-good versions. \\
+The persistence bot couldn't place blocks (``Unknown command'') &
+  Read \code{ops.json} inside the pod &
+  In offline mode a player's ID is derived from the name, but operator rights were given
+  to the online account's ID. The API now passes the offline ID. \\
+A test server failed: ``port 30203 already allocated'' &
+  Listed every service in the cluster &
+  k3s's \textbf{Traefik} had taken a random port inside the game range. The API now skips
+  every port in use in the cluster. \\
+Startup times of 500--990\,s in the first GCP capacity run &
+  The API event log showed 70\,s for the same servers &
+  The experiment script's HTTP requests to the VM sometimes \textbf{hung for minutes}.
+  Added timeouts and measured from server-side timestamps. \\
+Wrong capacity results in another run &
+  The script's own check &
+  The idle reaper stopped empty test servers mid-test. The script now detects this and
+  fails clearly; the test runs with a longer timeout. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Automated tests (pytest, 32 tests)}
+These run in about 2\,s with no cluster, using a simulated Kubernetes that still runs the
+real backup and restore code. They cover:
+\begin{itemize}
+  \item the full lifecycle over HTTP (login $\to$ create $\to$ ready $\to$ stop $\to$
+        archived $\to$ purge);
+  \item a world change surviving 5 stop/start cycles;
+  \item a failed backup keeping the server running;
+  \item reaper timing: an empty server stops after the timeout; a server with players, or
+        whose player count can't be read, never stops;
+  \item port allocation: unique ports, ports held by other services skipped, and a clean
+        error when all ports are used;
+  \item \state{PENDING} when full, then \state{READY} when room appears;
+  \item rejection of concurrent start/stop requests;
+  \item recovery after a restart: unfinished work resumed, unknown pods deleted;
+  \item the Kubernetes pod and service definitions, the RCON protocol, and the archive
+        contents.
+\end{itemize}
+
+\subsection{End-to-end tests and experiments}
+Scripts in \code{bots/} drive the real system through its REST API, with Mineflayer bots as
+players. Each prints PASS/FAIL and saves CSV to \code{bots/results/}.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.36\textwidth} p{0.17\textwidth} Y@{}}
+\toprule
+\textbf{Test} & \textbf{Where} & \textbf{Result} \\
+\midrule
+Startup latency (\code{latency.js}; 10 new + 10 restored) & GCP &
+  PASS: all joinable within 102\,s \\
+Capacity (\code{capacity.js}) & GCP &
+  PASS: 7 servers; the 8th \state{PENDING}, then \state{READY} 86\,s after one stopped \\
+Block survives stop $\to$ archive $\to$ restore & GCP, by hand & PASS \\
+Persistence over repeated cycles (\code{persist.js}) & local k3s, 3 cycles &
+  PASS: all blocks present after every restore \\
+Idle reaper timing (\code{reaper.js}) & local k3s, 60\,s timeout &
+  PASS: empty server stopped at 69\,s (expected 60--75\,s); occupied server never stopped \\
+Idle reaper, by hand & local k3s, 120\,s timeout & Stopped at 133\,s (expected
+  120--150\,s) \\
+API killed while starting / stopping & local k3s & PASS after the fix in
+  Section~\ref{sec:bugs} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%============================================================
+\section{The Working System: Workload, Capabilities and Bottlenecks}
+\label{sec:workload}
+
+\textbf{Test setup:} the GCP VM described above. Each game server reserves 2\,GiB of memory
+and 0.5 CPU (limits: 2\,GiB, 2 CPU).
+
+\subsection{Concurrent servers: 7 per VM}
+Servers were started one at a time until there was no room
+(\code{bots/results/capacity-2026-12-04T21-03-44.csv}):
+\begin{itemize}
+  \item \textbf{7 servers} ran at once; each became ready in 66--75\,s.
+  \item The \textbf{8th was reported \state{PENDING}} within 4\,s, with Kubernetes' reason
+        ``Insufficient cpu, Insufficient memory''. It did not crash or slow the running
+        servers.
+  \item When one server was stopped, the waiting server \textbf{started by itself and was
+        ready 86\,s later}.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{capacity_memory.png}
+  \caption{Memory used on the VM as servers were added. With seven servers the VM used
+  13.4\,GiB of the 15.6\,GiB available to Kubernetes (85\%).}
+  \label{fig:capacity}
+\end{figure}
+
+\subsection{Time until a player can join: under 2 minutes}
+Ten runs each of a new world and a world restored from Cloud Storage
+(\code{bots/results/latency-2026-12-04T21-15-19.csv}):
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & \textbf{Request $\to$ READY} & \textbf{Request $\to$ player in world} \\
+ & (median, range) & (median, max) \\
+\midrule
+New world & 69\,s (63--90\,s) & 79\,s (max 102\,s) \\
+Restored from Cloud Storage & 51\,s (48--75\,s) & 65\,s (max 92\,s) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{latency_runs.png}
+  \caption{Each dot is one run. READY times come from the API's own event log; the API
+  checks pod status every 3\,s, so they are accurate to about $\pm$3\,s.}
+  \label{fig:latency}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{latency_breakdown.png}
+  \caption{Most of the wait is the Minecraft server starting. The player's client
+  connecting adds about 11--12\,s.}
+  \label{fig:breakdown}
+\end{figure}
+
+\subsection{Bottlenecks and limits}
+
+\paragraph{1. Memory on one VM is the binding limit.} Each running server used
+\textbf{1.55--1.81\,GiB} of its 2\,GiB, and it holds that memory even when nobody is
+playing (Figure~\ref{fig:perserver}). Capacity therefore grows with RAM: a 32\,GB VM would
+fit roughly twice as many servers. A smaller per-server memory limit would fit more
+servers, at the risk of lag or crashes with many players or large worlds.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{per_server_memory.png}
+  \caption{Memory and CPU of each server at the busiest moment. Idle servers use under
+  0.1 CPU core.}
+  \label{fig:perserver}
+\end{figure}
+
+\paragraph{2. CPU reservations, not CPU use.} Kubernetes also reported ``Insufficient
+cpu'', although running servers used only 0.03--0.07 CPU. That is because each server
+reserves 0.5 CPU, and $8 \times 0.5$ plus the cluster's own components exceeds 4 vCPUs.
+Lowering the reservation would leave memory as the only limit, but would not add servers on
+this VM.
+
+\paragraph{3. Startup is CPU-heavy and partly spent downloading.} A starting server uses
+\textbf{about 1.9 CPU cores} for around a minute. Servers were started one after another;
+starting several at the same moment would make them compete for 4 cores (not measured).
+About \textbf{20\,s of each start is spent downloading} the Paper jar and default configs
+from the internet, because every pod starts with an empty disk. Building those files into
+the image would remove most of that time and the dependency on outside websites.
+
+\paragraph{4. Ports.} The platform hands out 10 game ports. On this VM memory runs out first,
+at 7 servers. On a larger VM the port range becomes the limit, until it is widened or
+replaced by hostname routing (\code{mc-router}, a planned extension).
+
+\paragraph{5. One API instance.} SQLite on one disk allows only one copy of the API. Its
+work is light, so it is not a bottleneck at this scale, but it is a single point of
+failure: while it restarts (about 10\,s), nobody can start or stop servers. Running games
+are not affected.
+
+\paragraph{6. One VM.} Everything runs on one machine, so if the VM goes down every server
+goes with it. Saved worlds stay safe in Cloud Storage. More VMs (node autoscaling, a
+planned extension) would raise capacity and remove this single point of failure.
+
+\paragraph{Not measured.} How many players one server can handle (every test used one bot
+per server), and archive and restore times for large worlds (test worlds were 0.8--7\,MB).
+
+%============================================================
+\section{Future Work}
+
+In the order planned in the proposal:
+\begin{enumerate}
+  \item \textbf{Redis} for live server state, allowing several API instances.
+  \item A \textbf{job queue} (Redis Streams) with separate worker services for starts and
+        stops.
+  \item \textbf{Per-world distributed locks}, replacing the SQLite compare-and-set, with a
+        test that fires many simultaneous start and stop requests.
+  \item \textbf{\code{mc-router}}, so every server is reachable on the standard port by
+        name.
+  \item \textbf{Node autoscaling}, adding and removing VMs as demand changes.
+\end{enumerate}
+Smaller improvements found during this project: bake the server jar into the image (about
+20\,s faster starts), serve the web page over HTTPS, and push status updates to the page
+instead of polling.
+
+\end{document}

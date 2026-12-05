@@ -1,7 +1,9 @@
 # On-Demand Game Server Orchestration Platform
 
 **CSCI 4253 Final Project Report**
+
 **Participants:** Ulises Cortez
+
 **Code:** https://github.com/ulisesjc/datacenter_final_project
 
 ---
