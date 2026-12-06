@@ -1,8 +1,8 @@
 # Presentation video plan (target 6–6½ minutes, limit 4–7)
 
 The rubric's points per section are shown next to each one. Times are approximate; the
-script is written to be read at a normal pace (~150 words/min). Everything a slide needs is
-in `docs/REPORT.md` and `docs/figures/`.
+script is written to be read at a normal pace (~150 words/min). The charts are in
+`docs/figures/`.
 
 | # | Section | Rubric points | Time |
 |---|---|---|---|
@@ -57,7 +57,7 @@ in `docs/REPORT.md` and `docs/figures/`.
 
 ## Slide 4: How a server starts and stops (2:00–3:00)
 
-**On screen:** the state diagram from REPORT.md section 4.1, plus two short lists:
+**On screen:** a simple state diagram (STARTING → READY → STOPPING → ARCHIVED), plus two short lists:
 - **Start:** STARTING → create pod and port → restore world → readiness check → READY + address
 - **Stop:** idle 10 min or user → STOPPING → save-all → back up to Cloud Storage → delete pod → ARCHIVED
 - **Safety:** a backup failure keeps the server running; if the cluster is full, PENDING;
@@ -102,7 +102,7 @@ See the **demo checklist** below. Suggested flow, narrating as you go:
 **On screen:**
 - Built in stages: simulated cluster → local k3s → GCP, same manifests
 - 32 automated tests + Mineflayer bot experiments
-- Bugs found (pick 3–4 from REPORT.md section 6.2):
+- Bugs found (pick 3–4):
   - Minecraft needed Java 25: found by reproducing the container in Docker
   - Killing the API mid-start broke recovery: found by a crash test, fixed
   - New FastAPI release crash-looped the cloud deploy: found with `kubectl logs --previous`, dependencies pinned

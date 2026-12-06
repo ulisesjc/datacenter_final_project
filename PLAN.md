@@ -131,7 +131,7 @@ reaped at 69 s (60–75 s expected); overflow server PENDING then READY 30 s aft
 ## Phase 5 — Report and demo
 
 - [x] Architecture diagram updated: `docs/figures/architecture.png`.
-- [x] Graphs: `docs/figures/` (latency, capacity memory, per-server usage). Report: `docs/REPORT.md`.
+- [x] Graphs: `docs/figures/` (latency, capacity memory, per-server usage).
 - [ ] Presentation video with live demo — plan and script in `docs/VIDEO.md`.
 
 ## Phase 6 — Extensions (only if time allows, in the doc's order)
