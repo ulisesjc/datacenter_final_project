@@ -1,6 +1,8 @@
 # On-Demand Game Server Orchestration Platform
 
-CSCI 4253 final project by Ulises Cortez.
+CSCI 4253 final project
+
+Ulises Cortez
 
 A website that starts Minecraft servers on Kubernetes when my friends want to play.
 When everyone leaves, it saves the world to Google Cloud Storage and shuts the server
@@ -43,7 +45,7 @@ Then open http://localhost:30080 and join in Minecraft 26.1.2 at the address sho
 
 ## Run it on Google Cloud
 
-1. On your computer, create the bucket, a service account that can only use it,
+1. Create the bucket, a service account that can only use it,
    a static IP, the VM and a firewall rule. Replace `PROJECT_ID` and `BUCKET`.
 
 ```bash
@@ -87,22 +89,7 @@ make deploy-cloud  # prints the password
 ```
 
 The site is at `http://YOUR_VM_IP:30080`. Use `make deploy-cloud` on the VM, not
-`make deploy` (that one saves worlds locally instead of to the bucket).
+`make deploy`.
 
-The VM costs about $0.13 an hour, so stop it when you're done:
+Stop it when you're done:
 `gcloud compute instances stop mc-node --zone=us-central1-a`
-
-## Experiments
-
-The scripts in `bots/` use bots as players and save their results to `bots/results/`.
-Run them from your computer:
-
-```bash
-cd bots && npm install
-export API_URL=http://YOUR_VM_IP:30080 MC_PASSWORD=<password>
-node latency.js --runs 10       # how long until a server is joinable
-node capacity.js --max 10       # how many servers fit on the VM
-```
-
-`persist.js` and `reaper.js` need a setting changed on the API first; the comment at
-the top of each file says which.
